@@ -1,14 +1,13 @@
 "use strict";
 const CHOICES = [
-  ["L", "Love it", "Keep it on, even if others don't like it"],
-  ["K", "Like it", "Happy to hear it, but will skip it if someone hates it"],
-  ["F", "Fine if it's on", "Wouldn't pick it, but will listen"],
-  ["O", "Only if you like it", "Don't like it, but will leave it on for someone who does"],
-  ["S", "Skip it", "Skip it, even if others like it"],
-  ["D", "Don't know it", "Not rated yet, can come back later"],
+  ["L", "Love it", "Play it, even if others don't like it"],
+  ["K", "Like it", "Happy to hear it"],
+  ["F", "It's OK", "I wouldn't pick it, but I don't mind it"],
+  ["O", "Not for me", "I don't like it, but play it if someone else does"],
+  ["S", "Never play it", "Skip it, even if others like it"],
+  ["D", "Don't know it", "Come back to it later"],
 ];
 const NAME = Object.fromEntries(CHOICES.map(c => [c[0], c[1]]));
-const MOOD = 1, COMPANY = 2;
 const KEY = "family-music";
 
 /* ---------- Saved on this phone ---------- */
@@ -204,7 +203,7 @@ SCREENS.band = p => {
     const rest = targets().filter(s => !best.includes(s));
     bulk("S", rest); box().some[p.band] = 1; save();
     if (!best.length) return go("bulkDone", { band: p.band, flow: p.flow, choice: "S", n: rest.length });
-    toast(rest.length ? many(rest.length, "song") + " marked Skip it. Now the best-known ones." : "Here are their songs");
+    toast(rest.length ? many(rest.length, "song") + " marked Never play it. Now the best-known ones." : "Here are their songs");
     go("song", { id: best[0].id, flow: p.flow ? "all" : "band", band: p.band, ids: best.map(s => s.id) });
   };
   const redoBtn = already > 0 && already < songs.length && h("button", { type: "button", "aria-pressed": "false", onclick: e => {
@@ -220,8 +219,8 @@ SCREENS.band = p => {
     h("div", { class: "choices" },
       btn("Like them all", () => all("K"), "", "Marks every song Like it. You can bump up favourites next."),
       btn("Like some", some, "", "Go through the songs one at a time"),
-      btn("Mostly no, but a few are OK", few, "", "Rate their best-known songs. The rest become Skip it."),
-      btn("Can't stand them", () => all("S"), "", "Marks every song Skip it"),
+      btn("Mostly no, but a few are OK", few, "", "Rate their best-known songs. The rest become Never play it."),
+      btn("Can't stand them", () => all("S"), "", "Marks every song Never play it"),
       !p.listen && btn("Don't know them", () => swap("band", { ...p, listen: true }), "", "Listen to a song or two, then choose"),
       p.listen && btn("Still not sure", () => {
         for (const s of songs) if (!isRated(s.id)) rate(s.id, "D", 0);
@@ -255,20 +254,12 @@ SCREENS.bump = p => [
   btn(p.flow ? "Next band" : "Choose another band", () => p.flow ? continueRating() : go("bands"), "main center"),
 ];
 
-function tickRow(get, set) {
-  return h("div", { class: "ticks" }, [[MOOD, "Only in the mood"], [COMPANY, "Good for company"]].map(([bit, label]) => {
-    const b = h("button", { type: "button", onclick: () => { set(get() ^ bit); draw(); } });
-    const draw = () => { const on = !!(get() & bit); b.textContent = (on ? "✓ " : "") + label; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); };
-    draw(); return b;
-  }));
-}
-
 // flow: "all" = continue rating, "band" = one band, "one" = a single song then back
 SCREENS.song = p => {
   const s = BY_ID[p.id];
   if (!s) return SCREENS.home();
   const entry = box().r[s.id];
-  let ticks = entry ? entry[1] : 0;
+  const ticks = entry ? entry[1] : 0; // kept from the first version, not shown
   const ids = p.ids || BAND[s.band].map(x => x.id);
   const next = () => {
     if (p.flow === "one") return history.back();
@@ -286,10 +277,6 @@ SCREENS.song = p => {
       p.flow !== "one" && trail.length > 0 && h("button", { type: "button", onclick: () => swap("song", trail.pop()) }, "Previous song")),
     ids.length > 1 && p.flow !== "one" && h("p", { class: "soft small" }, s.band + ", song " + (ids.indexOf(s.id) + 1) + " of " + ids.length),
     title(s.title), h("p", { class: "soft" }, songLine(s)), listen(s),
-    tickRow(() => ticks, v => {
-      ticks = v;
-      if (box().r[s.id]) { rate(s.id, choiceOf(s.id), ticks); save(); toast("Saved"); }
-    }),
     h("div", { class: "choices" }, CHOICES.map(([code, label, about]) => btn(label, () => {
       rate(s.id, code, ticks);
       if (save()) { if (p.flow === "one") toast("Saved: " + label); next(); }
@@ -314,11 +301,8 @@ SCREENS.search = () => [homeBar(), title("Search for a song"),
 
 /* ---------- My ratings ---------- */
 SCREENS.mine = p => {
-  const r = box().r, tests = {
-    ...Object.fromEntries(CHOICES.map(c => [c[0], id => c[0] === "D" ? !isRated(id) : choiceOf(id) === c[0]])),
-    mood: id => r[id] && r[id][1] & MOOD, company: id => r[id] && r[id][1] & COMPANY,
-  };
-  const labels = { ...NAME, D: "Not rated yet", mood: "Only in the mood", company: "Good for company" };
+  const tests = Object.fromEntries(CHOICES.map(c => [c[0], id => c[0] === "D" ? !isRated(id) : choiceOf(id) === c[0]]));
+  const labels = { ...NAME, D: "Not rated yet" };
   const hits = SONGS.filter(s => tests[p.f](s.id)).sort((a, b) => sortKey(a.band) < sortKey(b.band) ? -1 : sortKey(a.band) > sortKey(b.band) ? 1 : 0);
   return [homeBar(), title("My ratings"),
     h("div", { class: "chips" }, Object.keys(tests).map(f => h("button", { type: "button", class: f === p.f ? "on" : "", "aria-pressed": f === p.f, onclick: () => swap("mine", { f }) },
@@ -399,10 +383,9 @@ SCREENS.vote = () => {
   if (vote.stage === "ready") return [quit, title(i ? "Pass the phone to " + nameOf(who) : nameOf(who) + " goes first"),
     h("p", {}, nameOf(wait) + ", no peeking!"), h("p", { class: "address" }, s.title), h("p", { class: "soft" }, songLine(s)),
     btn("I'm " + nameOf(who) + ", I'm ready", () => { vote.stage = "choose"; show("vote"); }, "main center")];
-  let ticks = 0;
-  return [quit, title(s.title), h("p", { class: "soft" }, nameOf(who) + "'s answer. " + songLine(s)), listen(s), tickRow(() => ticks, v => { ticks = v; }),
+  return [quit, title(s.title), h("p", { class: "soft" }, nameOf(who) + "'s answer. " + songLine(s)), listen(s),
     h("div", { class: "choices" }, CHOICES.map(([code, label, about]) => btn(label, () => {
-      vote.answers.push([code, ticks]); vote.stage = "ready";
+      vote.answers.push([code, 0]); vote.stage = "ready";
       if (vote.answers.length === 2) { vote.people.forEach((p, n) => rate(s.id, vote.answers[n][0], vote.answers[n][1], p)); save(); }
       show("vote");
     }, "", about)))];

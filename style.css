@@ -29,8 +29,6 @@ button.bad { color: var(--bad); border-color: var(--bad); }
 .choices button { margin: 6px 0; padding: 7px 14px; }
 .choices strong { font-weight: 650; }
 
-.ticks { display: flex; gap: 8px; margin: 8px 0; }
-.ticks button { margin: 0; font-size: 1rem; padding: 6px 10px; text-align: center; }
 .listen { display: inline-flex; align-items: center; min-height: 48px; color: var(--main); font-weight: 600; }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 10px 0; }

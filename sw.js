@@ -1,6 +1,6 @@
 // Keeps the app and song list on the phone so it opens with a weak signal or none.
 // Change the number whenever index.html, style.css, app.js, message.js or an icon changes.
-const VERSION = 2;
+const VERSION = 3;
 const SHELL = "family-music-app-" + VERSION, DATA = "family-music-data";
 const FILES = ["./", "style.css", "message.js", "app.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 const LISTS = ["data/people.json", "data/songs-chris.json", "data/suggestions-chris.json"];
