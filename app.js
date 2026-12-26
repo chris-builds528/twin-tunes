@@ -127,7 +127,7 @@ SCREENS.home = () => {
     h("div", { class: "top" },
       h("button", { type: "button", onclick: () => go("who") }, nameOf(S.me) + " (switch person)"),
       h("button", { type: "button", onclick: () => go("settings") }, "Settings")),
-    title("Family Music"),
+    title("Twin Tunes"),
     isPhone && !standalone && h("div", { class: "card warn" },
       h("p", {}, "Please open this from its home screen icon. Answers saved here in the browser may not show up there.")),
     S.pending && sentCard(),
@@ -424,7 +424,7 @@ function unsent(everything) {
 function buildMessages(items) {
   const people = [...new Set(items.map(i => i.person))], sent = Date.now();
   const wishes = items.filter(i => i.code === "W");
-  const intro = "Family Music: " + items.length + " new from " + people.map(nameOf).join(" and ") + "\n" +
+  const intro = "Twin Tunes: " + items.length + " new from " + people.map(nameOf).join(" and ") + "\n" +
     (wishes.length ? "Wishes:\n" + wishes.slice(0, 5).map(w => "- " + (w.text.length > 80 ? w.text.slice(0, 80) + "…" : w.text)).join("\n") + "\n" +
       (wishes.length > 5 ? "- and " + (wishes.length - 5) + " more\n" : "") : "") +
     "Please leave the code below as it is.\n";
@@ -473,7 +473,7 @@ SCREENS.send = p => {
         status,
         messages.map((m, n) => {
           const part = messages.length > 1 ? " " + (n + 1) + " of " + messages.length : "";
-          return [btn("Send by email" + part, () => { opened(); location.href = mailLink(info.email, "Family Music" + part, m); }, "alert"),
+          return [btn("Send by email" + part, () => { opened(); location.href = mailLink(info.email, "Twin Tunes" + part, m); }, "alert"),
             h("details", {}, h("summary", { class: "listen" }, "Other ways to send" + part),
               info.phone && btn("Text message", () => { opened(); location.href = textLink(info.phone, m); }),
               btn("Copy", async () => { try { await navigator.clipboard.writeText(m); opened(); toast("Copied. Paste it into a message."); } catch (e) { toast("Copy didn't work on this phone"); } }),
@@ -524,7 +524,7 @@ SCREENS.settings = () => {
     h("h2", {}, "WHERE RATINGS GO"),
     h("div", { class: "card" }, h("p", { class: "address" }, info.email || "No email address yet"), info.phone && h("p", {}, info.phone)),
     btn(info.email ? "Change the address" : "Add the address", () => go("address")),
-    info.email && btn("Send a test email", () => { location.href = mailLink(info.email, "Family Music test", "This is only a test. If you can read this, the address is right."); }),
+    info.email && btn("Send a test email", () => { location.href = mailLink(info.email, "Twin Tunes test", "This is only a test. If you can read this, the address is right."); }),
     h("h2", {}, "IF SOMETHING GOES MISSING"),
     btn("Restore my ratings", () => go("restore"), "", "Paste a message with your ratings in it"),
     S.last && btn("Send the last message again", () => go("send", { again: true })),
