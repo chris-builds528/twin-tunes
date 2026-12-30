@@ -30,7 +30,7 @@ function rate(id, choice, ticks, person = S.me) {
 }
 
 /* ---------- Songs ---------- */
-let CONFIG, SONGS = [], BY_ID = {}, BANDS = [], BAND = {}, BEST = {}, SUGGEST = [];
+let CONFIG, SONGS = [], BY_ID = {}, BANDS = [], BAND = {}, BEST = {}, SUGGEST = [], DONE = new Set(); // DONE: wishes whose song is now in the library
 const plain = s => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9 ]/g, "");
 const sortKey = s => plain(s).replace(/^the /, "").trim();
 const artistOf = s => s.artist || s.band;
@@ -51,8 +51,9 @@ async function loadSongs() {
   SONGS = lib.songs; BEST = lib.best || {}; BY_ID = {}; BAND = {};
   for (const s of SONGS) { BY_ID[s.id] = s; (BAND[s.band] || (BAND[s.band] = [])).push(s); }
   BANDS = Object.keys(BAND).sort((a, b) => sortKey(a) < sortKey(b) ? -1 : 1);
-  SUGGEST = sug.items.filter(s => !BY_ID[s.id]);
+  SUGGEST = sug.items.filter(s => !BY_ID[s.id]); DONE = new Set(sug.done || []);
 }
+const openWishes = () => Object.entries(box().w).filter(([id, x]) => !x.gone && !DONE.has(id));
 const choiceOf = (id, p = S.me) => (box(p).r[id] || [])[0];
 const isRated = id => { const c = choiceOf(id); return !!c && c !== "D"; };
 const ratedCount = () => SONGS.filter(s => isRated(s.id)).length;
@@ -119,7 +120,7 @@ SCREENS.who = () => [
 SCREENS.home = () => {
   const done = ratedCount(), n = unsent().length;
   const waiting = SUGGEST.filter(s => s.for.includes(S.me) && !(box().a[s.id] && box().a[s.id][0] !== "M")).length;
-  const wishes = Object.values(box().w).filter(w => !w.gone).length;
+  const wishes = openWishes().length;
   const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
   const isPhone = /iPhone|iPad|Android/.test(navigator.userAgent);
   return [
@@ -334,7 +335,12 @@ SCREENS.suggest = p => {
 SCREENS.wish = () => {
   const w = box().w;
   const text = h("textarea", { id: "wish", maxlength: "300", placeholder: "For example: that 80s song with the saxophone, from the movie about…" });
-  const shown = Object.entries(w).filter(([, x]) => !x.gone).sort((a, b) => b[1].t - a[1].t);
+  const shown = openWishes().sort((a, b) => b[1].t - a[1].t);
+  const list = (name, part) => part.length > 0 && [h("h2", {}, name), h("ul", { class: "list" }, part.map(([id, x]) => h("li", { class: "row" }, h("span", {}, x.text),
+    h("button", { type: "button", "aria-label": "Remove " + x.text, onclick: () => {
+      if (x.s) { x.gone = true; x.t = now(x.t); } else delete w[id];
+      save(); swap("wish"); toast("Removed");
+    } }, "Remove"))))];
   return [homeBar(), title("Wish list"),
     h("form", { onsubmit: e => {
       e.preventDefault();
@@ -344,12 +350,9 @@ SCREENS.wish = () => {
       if (save()) { swap("wish"); toast("Added to your wish list"); }
     } }, h("label", { for: "wish" }, "What song would you like?"), text,
       h("p", { class: "soft small" }, "A rough description is fine."), h("button", { type: "submit", class: "main center" }, "Add it")),
-    shown.length > 0 && h("h2", {}, "YOUR WISHES"),
-    shown.length > 0 && h("ul", { class: "list" }, shown.map(([id, x]) => h("li", { class: "row" }, h("span", {}, x.text),
-      h("button", { type: "button", "aria-label": "Remove " + x.text, onclick: () => {
-        if (x.s) { x.gone = true; x.t = now(x.t); } else delete w[id];
-        save(); swap("wish"); toast("Removed");
-      } }, "Remove"))))];
+    list("NOT SENT YET", shown.filter(([, x]) => x.t !== x.s)),
+    list("SENT TO " + sendTo().toUpperCase(), shown.filter(([, x]) => x.t === x.s)),
+    shown.length > 0 && h("p", { class: "soft small" }, "Songs leave this list once they're in the library.")];
 };
 
 /* ---------- Secret vote ---------- */
@@ -400,7 +403,7 @@ function unsent(everything) {
     for (const [id, [c, m, t, s]] of Object.entries(b.r))
       if ((everything || t !== s) && (c !== "D" || s)) out.push({ person, kind: "r", id, t, code: c + m });
     for (const [id, [c, t, s]] of Object.entries(b.a)) if (everything || t !== s) out.push({ person, kind: "a", id, t, code: c });
-    for (const [id, x] of Object.entries(b.w)) if (everything || x.t !== x.s) out.push({ person, kind: "w", id, t: x.t, code: x.gone ? "X" : "W", text: x.text });
+    for (const [id, x] of Object.entries(b.w)) if (everything || (x.t !== x.s && !DONE.has(id))) out.push({ person, kind: "w", id, t: x.t, code: x.gone ? "X" : "W", text: x.text });
   }
   return out;
 }
